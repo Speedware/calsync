@@ -197,6 +197,14 @@ class RateLimited(Exception):
     pass
 
 
+def _clear_session() -> None:
+    SESSION.cookies.clear()
+    with _login_lock, _login_file_lock():
+        state = _load_login_state()
+        state.pop("cookies", None)
+        _save_login_state(state)
+
+
 def fetch_schedule_html(group_name: str, timeout: int) -> str:
     def _post() -> requests.Response:
         resp = SESSION.post(
@@ -210,7 +218,15 @@ def fetch_schedule_html(group_name: str, timeout: int) -> str:
         resp.encoding = "utf-8"
         return resp
 
-    resp = _post()
+    try:
+        resp = _post()
+    except requests.exceptions.TooManyRedirects:
+        logging.warning(Fore.YELLOW + "umeos.ru: stuck session caused a redirect loop, clearing it and logging in again")
+        _clear_session()
+        if not _umeos_login(timeout):
+            raise requests.RequestException("umeos.ru login required but failed")
+        resp = _post()
+
     if _is_login_wall(resp.text):
         if not _umeos_login(timeout):
             raise requests.RequestException("umeos.ru login required but failed")
