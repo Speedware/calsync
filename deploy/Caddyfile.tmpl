@@ -1,3 +1,9 @@
+{
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
 @DOMAIN@ {
 	root * @DIR@
 	encode gzip
@@ -11,8 +17,6 @@
 	}
 
 	handle {
-		reverse_proxy 127.0.0.1:8000 {
-			header_up X-Forwarded-Proto {scheme}
-		}
+		reverse_proxy 127.0.0.1:8000
 	}
 }
