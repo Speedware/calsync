@@ -111,6 +111,12 @@ status)
 upgrade|pull)
 	git config --system --add safe.directory "$DIR" 2>/dev/null || true
 	git -C "$DIR" pull --ff-only
+	# re-exec: git pull just rewrote this very file, and bash keeps running
+	# the old in-memory copy for the rest of this case block otherwise
+	exec "$DIR/deploy/calsyncctl" _finish_upgrade
+	;;
+
+_finish_upgrade)
 	"$DIR/.venv/bin/pip" install -q -r "$DIR/requirements.txt"
 	sed "s#@DIR@#$DIR#g; s#@USER@#$USER_NAME#g" "$DIR/deploy/calsync.service" \
 		> "/etc/systemd/system/calsync.service"
