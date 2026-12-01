@@ -35,8 +35,11 @@ esac
 if [[ "$USE_CADDY" == "no" ]]; then
 	read -rp "Address for calsync-web to listen on [0.0.0.0:8000]: " LISTEN </dev/tty
 	LISTEN="${LISTEN:-0.0.0.0:8000}"
+	read -rp "IP of the reverse proxy in front of calsync-web (its X-Forwarded-* headers will be trusted; * trusts any source) [*]: " TRUSTED_PROXY </dev/tty
+	TRUSTED_PROXY="${TRUSTED_PROXY:-*}"
 else
 	LISTEN="127.0.0.1:8000"
+	TRUSTED_PROXY="127.0.0.1"
 fi
 
 read -rp "Refresh interval in minutes [$CUR_INTERVAL]: " INTERVAL </dev/tty
@@ -125,10 +128,11 @@ chmod 755 "$DIR" "$DIR/cal"
 echo "==> systemd"
 sed "s#@DIR@#$DIR#g; s#@USER@#$USER_NAME#g" "$DIR/deploy/calsync.service" \
 	> "/etc/systemd/system/calsync.service"
-sed "s#@DIR@#$DIR#g; s#@USER@#$USER_NAME#g; s#@LISTEN@#$LISTEN#g" "$DIR/deploy/calsync-web.service" \
+sed "s#@DIR@#$DIR#g; s#@USER@#$USER_NAME#g; s#@LISTEN@#$LISTEN#g; s#@TRUSTED_PROXY@#$TRUSTED_PROXY#g" "$DIR/deploy/calsync-web.service" \
 	> "/etc/systemd/system/calsync-web.service"
 systemctl daemon-reload
-systemctl enable --now calsync calsync-web
+systemctl enable calsync calsync-web
+systemctl restart calsync calsync-web
 
 if [[ "$USE_CADDY" == "yes" ]]; then
 	echo "==> caddy config"
@@ -147,6 +151,7 @@ CALSYNC_DOMAIN=$DOMAIN
 CALSYNC_USER=$USER_NAME
 CALSYNC_USE_CADDY=$USE_CADDY
 CALSYNC_LISTEN=$LISTEN
+CALSYNC_TRUSTED_PROXY=$TRUSTED_PROXY
 EOF
 ln -sf "$DIR/deploy/calsyncctl" /usr/local/bin/calsync
 chmod +x "$DIR/deploy/calsyncctl"
